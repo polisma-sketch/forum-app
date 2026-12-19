@@ -52,15 +52,17 @@ export default function Forum() {
   const [showNewTopic, setShowNewTopic] = useState(false);
   const [showNewMessage, setShowNewMessage] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [showOnlineChat, setShowOnlineChat] = useState(false);
   const [newSectionName, setNewSectionName] = useState('');
   const [newTopicTitle, setNewTopicTitle] = useState('');
   const [newMessageText, setNewMessageText] = useState('');
+  const [onlineMessage, setOnlineMessage] = useState('');
   const [avatarFile, setAvatarFile] = useState(null);
   const prevMessagesRef = useRef(JSON.stringify({}));
   const prevTopicsRef = useRef(JSON.stringify({}));
   const prevLikesRef = useRef(JSON.stringify({}));
 
-  // Polling for real-time updates (localStorage doesn't fire events in same tab)
+  // Polling for real-time updates
   useEffect(() => {
     const interval = setInterval(() => {
       const currentMessages = JSON.stringify(getMessages());
@@ -124,6 +126,13 @@ export default function Forum() {
     setShowNewMessage(false);
   };
 
+  const handleSendOnlineMessage = async () => {
+    if (!onlineMessage.trim()) return;
+    const onlineId = 'online_' + Date.now();
+    createMessage(onlineId, onlineMessage.trim(), user.displayName || user.email, user.email);
+    setOnlineMessage('');
+  };
+
   const handleLike = async (messageId) => {
     toggleLike(messageId, user.email);
   };
@@ -149,6 +158,19 @@ export default function Forum() {
     return Object.values(topics).filter((t) => t.sectionId === sectionId);
   };
 
+  const getOnlineMessages = () => {
+    const allMessages = messages || {};
+    const onlineMsgs = [];
+    for (const topicId of Object.keys(allMessages)) {
+      if (topicId.startsWith('online_')) {
+        for (const msg of Object.values(allMessages[topicId])) {
+          onlineMsgs.push(msg);
+        }
+      }
+    }
+    return onlineMsgs.sort((a, b) => a.createdAt - b.createdAt);
+  };
+
   const activeTopicData = activeTopic ? topics[activeTopic] : null;
   const activeSectionData = activeSection ? sections[activeSection] : null;
 
@@ -165,25 +187,72 @@ export default function Forum() {
         </div>
       </header>
 
-      {showProfile && (
-        <div className="profile-panel">
-          <h2>Профиль</h2>
-          <div className="profile-avatar-section">
-            <img src={getAvatar(user.email)} alt="avatar" className="profile-avatar" />
-            <label className="avatar-upload-btn">
-              📷 Изменить аватар
-              <input type="file" accept="image/*" onChange={handleAvatarUpload} hidden />
-            </label>
+      {/* Navigation tabs */}
+      <div className="nav-tabs">
+        <button
+          className={`nav-tab ${!activeSection && !activeTopic && !showOnlineChat ? 'active' : ''}`}
+          onClick={() => { setActiveSection(null); setActiveTopic(null); setShowOnlineChat(false); }}
+        >
+          📋 Разделы
+        </button>
+        <button
+          className={`nav-tab ${showOnlineChat ? 'active' : ''}`}
+          onClick={() => { setShowOnlineChat(true); setActiveSection(null); setActiveTopic(null); }}
+        >
+          💬 Онлайн-чат
+        </button>
+      </div>
+
+      {/* Online Chat */}
+      {showOnlineChat && (
+        <div className="online-chat-container">
+          <div className="online-chat-header">
+            <h2>💬 Общий онлайн-чат</h2>
+            <span className="online-indicator">● Онлайн</span>
           </div>
-          <div className="profile-info">
-            <p><strong>Имя:</strong> {user.displayName}</p>
-            <p><strong>Email:</strong> {user.email}</p>
+
+          <div className="online-chat-messages">
+            {getOnlineMessages().map((msg) => {
+              const count = getLikesCount(msg.id);
+              const hasLiked = likes[msg.id]?.includes(user.email);
+              return (
+                <div key={msg.id} className="message">
+                  <div className="message-header">
+                    <img src={getAvatar(msg.authorId)} alt="" className="msg-avatar" />
+                    <div>
+                      <span className="message-author">{msg.author}</span>
+                      <span className="message-time">{new Date(msg.createdAt).toLocaleString('ru-RU')}</span>
+                    </div>
+                  </div>
+                  <p className="message-text">{msg.text}</p>
+                  <div className="message-actions">
+                    <button
+                      onClick={() => handleLike(msg.id)}
+                      className={`like-btn ${hasLiked ? 'liked' : ''}`}
+                    >
+                      {hasLiked ? '❤️' : '🤍'} {count > 0 && count}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <button onClick={() => setShowProfile(false)} className="close-profile">Закрыть</button>
+
+          <div className="online-chat-input">
+            <input
+              type="text"
+              placeholder="Написать в общий чат..."
+              value={onlineMessage}
+              onChange={(e) => setOnlineMessage(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleSendOnlineMessage()}
+            />
+            <button onClick={handleSendOnlineMessage}>Отправить</button>
+          </div>
         </div>
       )}
 
-      {!activeTopic ? (
+      {/* Forum sections */}
+      {!showOnlineChat && !activeTopic && (
         <div className="forum-content">
           <div className="sections-list">
             <div className="sections-header">
@@ -208,11 +277,14 @@ export default function Forum() {
             ))}
           </div>
         </div>
-      ) : !activeSection ? (
+      )}
+
+      {/* Topics list */}
+      {!showOnlineChat && activeSection && !activeTopic && (
         <div className="topics-list">
-          <button onClick={() => { setActiveTopic(null); setActiveSection(null); }} className="back-btn">← Назад к разделам</button>
+          <button onClick={() => setActiveSection(null)} className="back-btn">← Назад к разделам</button>
           <div className="topics-header">
-            <h2>{activeSectionData?.name} / {activeTopicData?.title}</h2>
+            <h2>{activeSectionData?.name}</h2>
             <button onClick={() => setShowNewTopic(true)} className="new-topic-btn">+ Новая тема</button>
           </div>
 
@@ -227,7 +299,10 @@ export default function Forum() {
             <Topic key={topic.id} topic={topic} onClick={() => setActiveTopic(topic.id)} />
           ))}
         </div>
-      ) : (
+      )}
+
+      {/* Topic chat */}
+      {!showOnlineChat && activeTopic && (
         <div className="chat-container">
           <button onClick={() => setActiveTopic(null)} className="back-btn">← Назад к темам</button>
           <div className="chat-header">
