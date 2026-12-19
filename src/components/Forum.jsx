@@ -198,21 +198,30 @@ export default function Forum() {
           </div>
 
           <div className="chat-messages">
-            {getTopicMessages(activeTopic).map((msg) => (
-              <div key={msg.id} className="message">
-                <div className="message-header">
-                  <img src={getAvatar(msg.authorId)} alt="" className="msg-avatar" />
-                  <div>
-                    <span className="message-author">{msg.author}</span>
-                    <span className="message-time">{new Date(msg.createdAt).toLocaleString('ru-RU')}</span>
+            {getTopicMessages(activeTopic).map((msg) => {
+              const count = getLikesCount(msg.id);
+              const hasLiked = likes[msg.id]?.includes(user.email);
+              return (
+                <div key={msg.id} className="message">
+                  <div className="message-header">
+                    <img src={getAvatar(msg.authorId)} alt="" className="msg-avatar" />
+                    <div>
+                      <span className="message-author">{msg.author}</span>
+                      <span className="message-time">{new Date(msg.createdAt).toLocaleString('ru-RU')}</span>
+                    </div>
+                  </div>
+                  <p className="message-text">{msg.text}</p>
+                  <div className="message-actions">
+                    <button
+                      onClick={() => handleLike(msg.id)}
+                      className={`like-btn ${hasLiked ? 'liked' : ''}`}
+                    >
+                      {hasLiked ? '❤️' : '🤍'} {count > 0 && count}
+                    </button>
                   </div>
                 </div>
-                <p className="message-text">{msg.text}</p>
-                <div className="message-actions">
-                  <button onClick={() => handleLike(msg.id)} className={`like-btn ${getLikesCount(msg.id) > 0 ? 'liked' : ''}`}>❤ {getLikesCount(msg.id)}</button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {showNewMessage && (
