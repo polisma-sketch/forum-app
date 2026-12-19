@@ -57,10 +57,16 @@ export default function Forum() {
   const [newTopicTitle, setNewTopicTitle] = useState('');
   const [newMessageText, setNewMessageText] = useState('');
   const [onlineMessage, setOnlineMessage] = useState('');
+  const [messageFile, setMessageFile] = useState(null);
+  const [onlineFile, setOnlineFile] = useState(null);
   const [avatarFile, setAvatarFile] = useState(null);
   const prevMessagesRef = useRef(JSON.stringify({}));
   const prevTopicsRef = useRef(JSON.stringify({}));
   const prevLikesRef = useRef(JSON.stringify({}));
+
+  // File size limits (in bytes)
+  const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
+  const MAX_AUDIO_SIZE = 5 * 1024 * 1024; // 5MB
 
   // Polling for real-time updates
   useEffect(() => {
@@ -120,17 +126,47 @@ export default function Forum() {
   };
 
   const handleSendMessage = async () => {
-    if (!newMessageText.trim() || !activeTopic) return;
-    createMessage(activeTopic, newMessageText.trim(), user.displayName || user.email, user.email);
+    if (!newMessageText.trim() && !messageFile) return;
+    
+    let fileData = null;
+    if (messageFile) {
+      const reader = new FileReader();
+      fileData = await new Promise((resolve) => {
+        reader.onload = (e) => resolve({
+          name: messageFile.name,
+          type: messageFile.type,
+          data: e.target.result,
+        });
+        reader.readAsDataURL(messageFile);
+      });
+    }
+    
+    createMessage(activeTopic, newMessageText.trim(), user.displayName || user.email, user.email, fileData);
     setNewMessageText('');
+    setMessageFile(null);
     setShowNewMessage(false);
   };
 
   const handleSendOnlineMessage = async () => {
-    if (!onlineMessage.trim()) return;
+    if (!onlineMessage.trim() && !onlineFile) return;
+    
+    let fileData = null;
+    if (onlineFile) {
+      const reader = new FileReader();
+      fileData = await new Promise((resolve) => {
+        reader.onload = (e) => resolve({
+          name: onlineFile.name,
+          type: onlineFile.type,
+          data: e.target.result,
+        });
+        reader.readAsDataURL(onlineFile);
+      });
+    }
+    
     const onlineId = 'online_' + Date.now();
-    createMessage(onlineId, onlineMessage.trim(), user.displayName || user.email, user.email);
+    createMessage(onlineId, onlineMessage.trim(), user.displayName || user.email, user.email, fileData);
     setOnlineMessage('');
+    setOnlineFile(null);
   };
 
   const handleLike = async (messageId) => {
@@ -147,6 +183,77 @@ export default function Forum() {
       setTimeout(refreshUser, 100);
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleMessageFileUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    const isImage = file.type.startsWith('image/');
+    const isAudio = file.type.startsWith('audio/');
+    
+    if (!isImage && !isAudio) {
+      alert('Можно загружать только изображения и аудиофайлы');
+      return;
+    }
+    
+    const maxSize = isImage ? MAX_IMAGE_SIZE : MAX_AUDIO_SIZE;
+    if (file.size > maxSize) {
+      alert(isImage ? 'Изображение слишком большое (макс. 2MB)' : 'Аудиофайл слишком большой (макс. 5MB)');
+      return;
+    }
+    
+    setMessageFile(file);
+  };
+
+  const handleOnlineFileUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    const isImage = file.type.startsWith('image/');
+    const isAudio = file.type.startsWith('audio/');
+    
+    if (!isImage && !isAudio) {
+      alert('Можно загружать только изображения и аудиофайлы');
+      return;
+    }
+    
+    const maxSize = isImage ? MAX_IMAGE_SIZE : MAX_AUDIO_SIZE;
+    if (file.size > maxSize) {
+      alert(isImage ? 'Изображение слишком большое (макс. 2MB)' : 'Аудиофайл слишком большой (макс. 5MB)');
+      return;
+    }
+    
+    setOnlineFile(file);
+  };
+
+  const clearMessageFile = () => setMessageFile(null);
+  const clearOnlineFile = () => setOnlineFile(null);
+
+  const renderFileAttachment = (msg) => {
+    if (!msg.file) return null;
+    
+    if (msg.file.type.startsWith('image/')) {
+      return (
+        <div className="message-image">
+          <img src={msg.file.data} alt={msg.file.name} />
+          <a href={msg.file.data} download={msg.file.name} className="download-link">📥 Скачать</a>
+        </div>
+      );
+    }
+    
+    if (msg.file.type.startsWith('audio/')) {
+      return (
+        <div className="message-audio">
+          <audio controls src={msg.file.data}>
+            Ваш браузер не поддерживает аудио
+          </audio>
+          <a href={msg.file.data} download={msg.file.name} className="download-link">📥 Скачать</a>
+        </div>
+      );
+    }
+    
+    return null;
   };
 
   const getTopicMessages = (topicId) => {
@@ -224,7 +331,8 @@ export default function Forum() {
                       <span className="message-time">{new Date(msg.createdAt).toLocaleString('ru-RU')}</span>
                     </div>
                   </div>
-                  <p className="message-text">{msg.text}</p>
+                  {msg.text && <p className="message-text">{msg.text}</p>}
+                  {renderFileAttachment(msg)}
                   <div className="message-actions">
                     <button
                       onClick={() => handleLike(msg.id)}
@@ -246,6 +354,16 @@ export default function Forum() {
               onChange={(e) => setOnlineMessage(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSendOnlineMessage()}
             />
+            <label className="file-upload-btn">
+              📎
+              <input type="file" accept="image/*,audio/*" onChange={handleOnlineFileUpload} hidden />
+            </label>
+            {onlineFile && (
+              <div className="file-preview">
+                <span>{onlineFile.name}</span>
+                <button onClick={clearOnlineFile} className="remove-file">×</button>
+              </div>
+            )}
             <button onClick={handleSendOnlineMessage}>Отправить</button>
           </div>
         </div>
@@ -322,7 +440,8 @@ export default function Forum() {
                       <span className="message-time">{new Date(msg.createdAt).toLocaleString('ru-RU')}</span>
                     </div>
                   </div>
-                  <p className="message-text">{msg.text}</p>
+                  {msg.text && <p className="message-text">{msg.text}</p>}
+                  {renderFileAttachment(msg)}
                   <div className="message-actions">
                     <button
                       onClick={() => handleLike(msg.id)}
@@ -339,6 +458,16 @@ export default function Forum() {
           {showNewMessage && (
             <div className="new-message-form">
               <input type="text" placeholder="Написать сообщение..." value={newMessageText} onChange={(e) => setNewMessageText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} />
+              <label className="file-upload-btn">
+                📎
+                <input type="file" accept="image/*,audio/*" onChange={handleMessageFileUpload} hidden />
+              </label>
+              {messageFile && (
+                <div className="file-preview">
+                  <span>{messageFile.name}</span>
+                  <button onClick={clearMessageFile} className="remove-file">×</button>
+                </div>
+              )}
               <button onClick={handleSendMessage}>Отправить</button>
             </div>
           )}

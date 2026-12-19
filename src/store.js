@@ -127,11 +127,15 @@ export function getMessages() {
   return JSON.parse(localStorage.getItem(STORAGE_KEYS.MESSAGES) || '{}');
 }
 
-export function createMessage(topicId, text, author, authorId) {
+export function createMessage(topicId, text, author, authorId, file) {
   const messages = getMessages();
   if (!messages[topicId]) messages[topicId] = {};
   const id = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-  messages[topicId][id] = { id, text, author, authorId, createdAt: Date.now() };
+  const messageData = { id, text, author, authorId, createdAt: Date.now() };
+  if (file) {
+    messageData.file = file;
+  }
+  messages[topicId][id] = messageData;
   localStorage.setItem(STORAGE_KEYS.MESSAGES, JSON.stringify(messages));
   return messages[topicId][id];
 }
