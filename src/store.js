@@ -1,6 +1,5 @@
 // ============================================================
 // Демо-бэкенд на localStorage — работает без сервера
-// Для продакшена замените на Firebase (см. README)
 // ============================================================
 
 const STORAGE_KEYS = {
@@ -10,25 +9,7 @@ const STORAGE_KEYS = {
   TOPICS: 'forum_topics',
   MESSAGES: 'forum_messages',
   LIKES: 'forum_likes',
-  UPDATES: 'forum_updates',
 };
-
-let updateCounter = 0;
-let listeners = {};
-let nextListenerId = 0;
-
-function emitUpdate() {
-  updateCounter++;
-  localStorage.setItem(STORAGE_KEYS.UPDATES, String(updateCounter));
-}
-
-function getListeners() {
-  return JSON.parse(localStorage.getItem('__listeners') || '{}');
-}
-
-function saveListeners(l) {
-  localStorage.setItem('__listeners', JSON.stringify(l));
-}
 
 // --- Users / Auth ---
 
@@ -38,7 +19,6 @@ function getUsers() {
 
 function saveUsers(users) {
   localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
-  emitUpdate();
 }
 
 function getSession() {
@@ -68,7 +48,6 @@ export function loginUser(email, password) {
 
 export function logoutUser() {
   localStorage.removeItem(STORAGE_KEYS.SESSION);
-  emitUpdate();
 }
 
 export function getCurrentUser() {
@@ -113,7 +92,6 @@ export function createSection(name) {
   const id = 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
   sections[id] = { id, name, createdAt: Date.now() };
   localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(sections));
-  emitUpdate();
   return sections[id];
 }
 
@@ -134,7 +112,6 @@ export function createTopic(sectionId, title, author, authorId) {
   const id = 'top_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
   topics[id] = { id, sectionId, title, author, authorId, createdAt: Date.now() };
   localStorage.setItem(STORAGE_KEYS.TOPICS, JSON.stringify(topics));
-  emitUpdate();
   return topics[id];
 }
 
@@ -156,7 +133,6 @@ export function createMessage(topicId, text, author, authorId) {
   const id = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
   messages[topicId][id] = { id, text, author, authorId, createdAt: Date.now() };
   localStorage.setItem(STORAGE_KEYS.MESSAGES, JSON.stringify(messages));
-  emitUpdate();
   return messages[topicId][id];
 }
 
@@ -183,7 +159,6 @@ export function toggleLike(messageId, userId) {
     userLikes.push(userId);
   }
   localStorage.setItem(STORAGE_KEYS.LIKES, JSON.stringify(likes));
-  emitUpdate();
   return likes[messageId].length;
 }
 

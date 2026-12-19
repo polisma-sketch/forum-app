@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import {
   createSection,
@@ -7,6 +7,10 @@ import {
   toggleLike,
   getLikesCount,
   getUser,
+  getSections,
+  getTopics,
+  getMessages,
+  getLikes,
   onSectionsChange,
   onTopicsChange,
   onMessagesChange,
@@ -52,8 +56,41 @@ export default function Forum() {
   const [newTopicTitle, setNewTopicTitle] = useState('');
   const [newMessageText, setNewMessageText] = useState('');
   const [avatarFile, setAvatarFile] = useState(null);
+  const prevMessagesRef = useRef(JSON.stringify({}));
+  const prevTopicsRef = useRef(JSON.stringify({}));
+  const prevLikesRef = useRef(JSON.stringify({}));
 
+  // Polling for real-time updates (localStorage doesn't fire events in same tab)
   useEffect(() => {
+    const interval = setInterval(() => {
+      const currentMessages = JSON.stringify(getMessages());
+      const currentTopics = JSON.stringify(getTopics());
+      const currentLikes = JSON.stringify(getLikes());
+
+      if (currentMessages !== prevMessagesRef.current) {
+        prevMessagesRef.current = currentMessages;
+        setMessages(getMessages());
+      }
+      if (currentTopics !== prevTopicsRef.current) {
+        prevTopicsRef.current = currentTopics;
+        setTopics(getTopics());
+      }
+      if (currentLikes !== prevLikesRef.current) {
+        prevLikesRef.current = currentLikes;
+        setLikes(getLikes());
+      }
+    }, 500);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // Initial load + storage events
+  useEffect(() => {
+    setMessages(getMessages());
+    setTopics(getTopics());
+    setLikes(getLikes());
+    setSections(getSections());
+
     const unsubS = onSectionsChange(setSections);
     const unsubT = onTopicsChange(setTopics);
     const unsubM = onMessagesChange(setMessages);
