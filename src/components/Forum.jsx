@@ -6,6 +6,7 @@ import {
   createMessage,
   toggleLike,
   getLikesCount,
+  getUser,
   onSectionsChange,
   onTopicsChange,
   onMessagesChange,
@@ -14,8 +15,29 @@ import {
 import Topic from './Topic';
 import './Forum.css';
 
+function getAvatar(email) {
+  const user = getUser(email);
+  if (user?.avatar) return user.avatar;
+  const colors = ['#e67e22','#2980b9','#27ae60','#8e44ad','#c0392b','#16a085','#d35400','#2c3e50'];
+  const name = email.split('@')[0];
+  const initials = name.slice(0, 2).toUpperCase();
+  const canvas = document.createElement('canvas');
+  canvas.width = 100;
+  canvas.height = 100;
+  const ctx = canvas.getContext('2d');
+  const color = colors[name.charCodeAt(0) % colors.length];
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, 100, 100);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 40px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(initials, 50, 50);
+  return canvas.toDataURL('image/png');
+}
+
 export default function Forum() {
-  const { user, logout } = useAuth();
+  const { user, logout, setAvatar, refreshUser } = useAuth();
   const [sections, setSections] = useState({});
   const [topics, setTopics] = useState({});
   const [messages, setMessages] = useState({});
@@ -25,9 +47,11 @@ export default function Forum() {
   const [showNewSection, setShowNewSection] = useState(false);
   const [showNewTopic, setShowNewTopic] = useState(false);
   const [showNewMessage, setShowNewMessage] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
   const [newSectionName, setNewSectionName] = useState('');
   const [newTopicTitle, setNewTopicTitle] = useState('');
   const [newMessageText, setNewMessageText] = useState('');
+  const [avatarFile, setAvatarFile] = useState(null);
 
   useEffect(() => {
     const unsubS = onSectionsChange(setSections);
@@ -67,6 +91,18 @@ export default function Forum() {
     toggleLike(messageId, user.email);
   };
 
+  const handleAvatarUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setAvatarFile(ev.target.result);
+      setAvatar(ev.target.result);
+      setTimeout(refreshUser, 100);
+    };
+    reader.readAsDataURL(file);
+  };
+
   const getTopicMessages = (topicId) => {
     const topicMessages = messages[topicId] || {};
     return Object.values(topicMessages).sort((a, b) => a.createdAt - b.createdAt);
@@ -84,10 +120,31 @@ export default function Forum() {
       <header className="forum-header">
         <h1>Форум</h1>
         <div className="user-info">
-          <span>{user.displayName || user.email}</span>
+          <button onClick={() => setShowProfile(!showProfile)} className="profile-btn">
+            <img src={getAvatar(user.email)} alt="avatar" className="header-avatar" />
+            <span>{user.displayName || user.email}</span>
+          </button>
           <button onClick={logout} className="logout-btn">Выйти</button>
         </div>
       </header>
+
+      {showProfile && (
+        <div className="profile-panel">
+          <h2>Профиль</h2>
+          <div className="profile-avatar-section">
+            <img src={getAvatar(user.email)} alt="avatar" className="profile-avatar" />
+            <label className="avatar-upload-btn">
+              📷 Изменить аватар
+              <input type="file" accept="image/*" onChange={handleAvatarUpload} hidden />
+            </label>
+          </div>
+          <div className="profile-info">
+            <p><strong>Имя:</strong> {user.displayName}</p>
+            <p><strong>Email:</strong> {user.email}</p>
+          </div>
+          <button onClick={() => setShowProfile(false)} className="close-profile">Закрыть</button>
+        </div>
+      )}
 
       {!activeTopic ? (
         <div className="forum-content">
@@ -144,8 +201,11 @@ export default function Forum() {
             {getTopicMessages(activeTopic).map((msg) => (
               <div key={msg.id} className="message">
                 <div className="message-header">
-                  <span className="message-author">{msg.author}</span>
-                  <span className="message-time">{new Date(msg.createdAt).toLocaleString('ru-RU')}</span>
+                  <img src={getAvatar(msg.authorId)} alt="" className="msg-avatar" />
+                  <div>
+                    <span className="message-author">{msg.author}</span>
+                    <span className="message-time">{new Date(msg.createdAt).toLocaleString('ru-RU')}</span>
+                  </div>
                 </div>
                 <p className="message-text">{msg.text}</p>
                 <div className="message-actions">

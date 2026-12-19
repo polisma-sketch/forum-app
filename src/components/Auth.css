@@ -89,3 +89,53 @@
 .auth-toggle button:hover {
   text-decoration: underline;
 }
+
+.avatar-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.avatar-preview {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  border: 2px solid #30363d;
+  object-fit: cover;
+}
+
+.avatar-reset {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  background: #f85149;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatar-label {
+  color: #58a6ff;
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+
+.avatar-label:hover {
+  text-decoration: underline;
+}
+
+.avatar-upload {
+  position: relative;
+}
+
+#avatar-input {
+  display: none;
+}

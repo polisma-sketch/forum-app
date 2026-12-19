@@ -10,7 +10,25 @@ const STORAGE_KEYS = {
   TOPICS: 'forum_topics',
   MESSAGES: 'forum_messages',
   LIKES: 'forum_likes',
+  UPDATES: 'forum_updates',
 };
+
+let updateCounter = 0;
+let listeners = {};
+let nextListenerId = 0;
+
+function emitUpdate() {
+  updateCounter++;
+  localStorage.setItem(STORAGE_KEYS.UPDATES, String(updateCounter));
+}
+
+function getListeners() {
+  return JSON.parse(localStorage.getItem('__listeners') || '{}');
+}
+
+function saveListeners(l) {
+  localStorage.setItem('__listeners', JSON.stringify(l));
+}
 
 // --- Users / Auth ---
 
@@ -20,6 +38,7 @@ function getUsers() {
 
 function saveUsers(users) {
   localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+  emitUpdate();
 }
 
 function getSession() {
@@ -30,10 +49,10 @@ function saveSession(session) {
   localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
 }
 
-export function registerUser(email, password, displayName) {
+export function registerUser(email, password, displayName, avatar) {
   const users = getUsers();
   if (users[email]) throw new Error('Пользователь уже существует');
-  users[email] = { email, password, displayName, createdAt: Date.now() };
+  users[email] = { email, password, displayName, avatar, createdAt: Date.now() };
   saveUsers(users);
   saveSession({ email, displayName });
 }
@@ -49,17 +68,36 @@ export function loginUser(email, password) {
 
 export function logoutUser() {
   localStorage.removeItem(STORAGE_KEYS.SESSION);
+  emitUpdate();
 }
 
 export function getCurrentUser() {
   const session = getSession();
   if (!session) return null;
-  return { email: session.email, displayName: session.displayName };
+  const users = getUsers();
+  const user = users[session.email];
+  return {
+    email: session.email,
+    displayName: user?.displayName || session.displayName,
+    avatar: user?.avatar,
+  };
+}
+
+export function updateUser(email, data) {
+  const users = getUsers();
+  if (users[email]) {
+    users[email] = { ...users[email], ...data };
+    saveUsers(users);
+  }
+}
+
+export function getUser(email) {
+  const users = getUsers();
+  return users[email] || null;
 }
 
 export function onAuthChange(callback) {
   const handler = () => callback(getCurrentUser());
-  saveSession(getSession()); // ensure listener
   window.addEventListener('storage', handler);
   return () => window.removeEventListener('storage', handler);
 }
@@ -70,16 +108,12 @@ function getSections() {
   return JSON.parse(localStorage.getItem(STORAGE_KEYS.SECTIONS) || '{}');
 }
 
-function saveSections(sections) {
-  localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(sections));
-  window.dispatchEvent(new Event('storage'));
-}
-
 export function createSection(name) {
   const sections = getSections();
   const id = 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
   sections[id] = { id, name, createdAt: Date.now() };
-  saveSections(sections);
+  localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(sections));
+  emitUpdate();
   return sections[id];
 }
 
@@ -95,16 +129,12 @@ function getTopics() {
   return JSON.parse(localStorage.getItem(STORAGE_KEYS.TOPICS) || '{}');
 }
 
-function saveTopics(topics) {
-  localStorage.setItem(STORAGE_KEYS.TOPICS, JSON.stringify(topics));
-  window.dispatchEvent(new Event('storage'));
-}
-
 export function createTopic(sectionId, title, author, authorId) {
   const topics = getTopics();
   const id = 'top_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
   topics[id] = { id, sectionId, title, author, authorId, createdAt: Date.now() };
-  saveTopics(topics);
+  localStorage.setItem(STORAGE_KEYS.TOPICS, JSON.stringify(topics));
+  emitUpdate();
   return topics[id];
 }
 
@@ -120,17 +150,13 @@ function getMessages() {
   return JSON.parse(localStorage.getItem(STORAGE_KEYS.MESSAGES) || '{}');
 }
 
-function saveMessages(messages) {
-  localStorage.setItem(STORAGE_KEYS.MESSAGES, JSON.stringify(messages));
-  window.dispatchEvent(new Event('storage'));
-}
-
 export function createMessage(topicId, text, author, authorId) {
   const messages = getMessages();
   if (!messages[topicId]) messages[topicId] = {};
   const id = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
   messages[topicId][id] = { id, text, author, authorId, createdAt: Date.now() };
-  saveMessages(messages);
+  localStorage.setItem(STORAGE_KEYS.MESSAGES, JSON.stringify(messages));
+  emitUpdate();
   return messages[topicId][id];
 }
 
@@ -146,11 +172,6 @@ function getLikes() {
   return JSON.parse(localStorage.getItem(STORAGE_KEYS.LIKES) || '{}');
 }
 
-function saveLikes(likes) {
-  localStorage.setItem(STORAGE_KEYS.LIKES, JSON.stringify(likes));
-  window.dispatchEvent(new Event('storage'));
-}
-
 export function toggleLike(messageId, userId) {
   const likes = getLikes();
   if (!likes[messageId]) likes[messageId] = [];
@@ -161,7 +182,8 @@ export function toggleLike(messageId, userId) {
   } else {
     userLikes.push(userId);
   }
-  saveLikes(likes);
+  localStorage.setItem(STORAGE_KEYS.LIKES, JSON.stringify(likes));
+  emitUpdate();
   return likes[messageId].length;
 }
 

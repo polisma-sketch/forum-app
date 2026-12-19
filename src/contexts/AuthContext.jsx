@@ -4,6 +4,8 @@ import {
   loginUser,
   logoutUser,
   getCurrentUser,
+  updateUser,
+  getUser,
   onAuthChange,
 } from '../store';
 
@@ -22,15 +24,24 @@ export function AuthProvider({ children }) {
     return unsubscribe;
   }, []);
 
-  const register = (email, password, displayName) =>
-    registerUser(email, password, displayName);
+  const register = (email, password, displayName, avatar) =>
+    registerUser(email, password, displayName, avatar);
 
   const login = (email, password) => loginUser(email, password);
 
   const logout = () => logoutUser();
 
+  const setAvatar = (avatar) => {
+    if (!user) return;
+    updateUser(user.email, { avatar });
+  };
+
+  const refreshUser = () => {
+    setUser(getCurrentUser());
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, register, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, register, login, logout, setAvatar, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
