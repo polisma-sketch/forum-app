@@ -83,7 +83,7 @@ export function onAuthChange(callback) {
 
 // --- Sections ---
 
-function getSections() {
+export function getSections() {
   return JSON.parse(localStorage.getItem(STORAGE_KEYS.SECTIONS) || '{}');
 }
 
@@ -103,7 +103,7 @@ export function onSectionsChange(callback) {
 
 // --- Topics ---
 
-function getTopics() {
+export function getTopics() {
   return JSON.parse(localStorage.getItem(STORAGE_KEYS.TOPICS) || '{}');
 }
 
@@ -123,7 +123,7 @@ export function onTopicsChange(callback) {
 
 // --- Messages ---
 
-function getMessages() {
+export function getMessages() {
   return JSON.parse(localStorage.getItem(STORAGE_KEYS.MESSAGES) || '{}');
 }
 
@@ -144,7 +144,7 @@ export function onMessagesChange(callback) {
 
 // --- Likes ---
 
-function getLikes() {
+export function getLikes() {
   return JSON.parse(localStorage.getItem(STORAGE_KEYS.LIKES) || '{}');
 }
 
