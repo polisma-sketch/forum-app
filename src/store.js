@@ -3,7 +3,7 @@
 // ============================================================
 
 const DB_NAME = 'forum_db';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 let dbInstance = null;
 
@@ -15,7 +15,9 @@ function openDB() {
 
     request.onupgradeneeded = (event) => {
       const db = event.target.result;
+      const oldVersion = event.oldVersion;
 
+      // Create stores if they don't exist
       if (!db.objectStoreNames.contains('users')) {
         const userStore = db.createObjectStore('users', { keyPath: 'username' });
         userStore.createIndex('createdAt', 'createdAt', { unique: false });
@@ -44,6 +46,29 @@ function openDB() {
 
       if (!db.objectStoreNames.contains('session')) {
         db.createObjectStore('session', { keyPath: 'key' });
+      }
+
+      // Migrate from email to username (version 2 -> 3)
+      if (oldVersion && oldVersion < 3 && db.objectStoreNames.contains('users')) {
+        const oldStore = db.createObjectStore('users_old', { keyPath: 'email' });
+        const tx = db.transaction(['users_old', 'users'], 'readwrite');
+        
+        tx.objectStore('users_old').openCursor().onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (cursor) {
+            const userData = cursor.value;
+            const username = userData.email.split('@')[0] || userData.email;
+            userData.username = username;
+            delete userData.email;
+            tx.objectStore('users').put(userData);
+            cursor.continue();
+          }
+        };
+      }
+
+      // Delete old store if exists (version 3 -> 4)
+      if (oldVersion && oldVersion >= 3 && db.objectStoreNames.contains('users_old')) {
+        db.deleteObjectStore('users_old');
       }
     };
 
