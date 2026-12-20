@@ -24,11 +24,11 @@ import {
 import Topic from './Topic';
 import './Forum.css';
 
-function getAvatar(email) {
-  const user = getUser(email);
+function getAvatar(username) {
+  const user = getUser(username);
   if (user?.avatar) return user.avatar;
   const colors = ['#e67e22','#2980b9','#27ae60','#8e44ad','#c0392b','#16a085','#d35400','#2c3e50'];
-  const name = email.split('@')[0];
+  const name = username || '?';
   const initials = name.slice(0, 2).toUpperCase();
   const canvas = document.createElement('canvas');
   canvas.width = 100;
@@ -145,7 +145,7 @@ export default function Forum() {
 
   const handleCreateTopic = async () => {
     if (!newTopicTitle.trim() || !activeSection) return;
-    await createTopic(activeSection, newTopicTitle.trim(), user.displayName || user.email, user.email);
+    await createTopic(activeSection, newTopicTitle.trim(), user.displayName || user.username, user.username);
     setNewTopicTitle('');
     setShowNewTopic(false);
   };
@@ -166,7 +166,7 @@ export default function Forum() {
       });
     }
 
-    await createMessage(activeTopic, newMessageText.trim(), user.displayName || user.email, user.email, fileData);
+    await createMessage(activeTopic, newMessageText.trim(), user.displayName || user.username, user.username, fileData);
     setNewMessageText('');
     setMessageFile(null);
     setShowNewMessage(false);
@@ -189,47 +189,47 @@ export default function Forum() {
     }
 
     const onlineId = 'online_' + Date.now();
-    await createMessage(onlineId, onlineMessage.trim(), user.displayName || user.email, user.email, fileData);
+    await createMessage(onlineId, onlineMessage.trim(), user.displayName || user.username, user.username, fileData);
     setOnlineMessage('');
     setOnlineFile(null);
   };
 
   const handleLike = async (messageId) => {
-    await toggleLike(messageId, user.email);
+    await toggleLike(messageId, user.username);
   };
 
   // Admin functions
-  const handleMakeAdmin = async (email) => {
+  const handleMakeAdmin = async (username) => {
     if (!confirm('Назначить этого пользователя администратором?')) return;
-    await makeAdmin(email);
+    await makeAdmin(username);
     const allUsers = await getAllUsers();
     setUsers(allUsers);
   };
 
-  const handleRemoveAdmin = async (email) => {
+  const handleRemoveAdmin = async (username) => {
     if (!confirm('Снять права администратора?')) return;
-    await removeAdmin(email);
+    await removeAdmin(username);
     const allUsers = await getAllUsers();
     setUsers(allUsers);
   };
 
-  const handleBanUser = async (email) => {
+  const handleBanUser = async (username) => {
     if (!confirm('Заблокировать этого пользователя?')) return;
-    await banUser(email);
+    await banUser(username);
     const allUsers = await getAllUsers();
     setUsers(allUsers);
   };
 
-  const handleUnbanUser = async (email) => {
+  const handleUnbanUser = async (username) => {
     if (!confirm('Разблокировать этого пользователя?')) return;
-    await unbanUser(email);
+    await unbanUser(username);
     const allUsers = await getAllUsers();
     setUsers(allUsers);
   };
 
-  const handleDeleteUser = async (email) => {
+  const handleDeleteUser = async (username) => {
     if (!confirm('Удалить этого пользователя? Все его сообщения и темы будут удалены.')) return;
-    await deleteUser(email);
+    await deleteUser(username);
     const allUsers = await getAllUsers();
     setUsers(allUsers);
   };
@@ -363,8 +363,8 @@ export default function Forum() {
         <h1>Форум</h1>
         <div className="user-info">
           <button onClick={() => setShowProfile(!showProfile)} className="profile-btn">
-            <img src={getAvatar(user.email)} alt="avatar" className="header-avatar" />
-            <span>{user.displayName || user.email}</span>
+            <img src={getAvatar(user.username)} alt="avatar" className="header-avatar" />
+            <span>{user.displayName || user.username}</span>
           </button>
           {user.isAdmin && (
             <button onClick={() => setShowAdminPanel(true)} className="admin-btn">
@@ -585,11 +585,11 @@ export default function Forum() {
               {adminTab === 'users' && (
                 <div className="users-list">
                   {users.map((u) => (
-                    <div key={u.email} className="user-item">
-                      <img src={u.avatar || getAvatar(u.email)} alt="" className="user-avatar" />
+                    <div key={u.username} className="user-item">
+                      <img src={u.avatar || getAvatar(u.username)} alt="" className="user-avatar" />
                       <div className="user-info">
-                        <div className="user-name">{u.displayName || u.email}</div>
-                        <div className="user-email">{u.email}</div>
+                        <div className="user-name">{u.displayName || u.username}</div>
+                        <div className="user-username">{u.username}</div>
                         <div className="user-badges">
                           {u.isAdmin && <span className="badge admin">Админ</span>}
                           {u.isBanned && <span className="badge banned">Заблокирован</span>}

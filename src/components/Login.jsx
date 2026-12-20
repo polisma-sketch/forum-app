@@ -86,7 +86,7 @@ export default function Login() {
               </div>
               <input
                 type="text"
-                placeholder="Имя"
+                placeholder="Логин"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 required
@@ -94,8 +94,8 @@ export default function Login() {
             </>
           )}
           <input
-            type="email"
-            placeholder="Email"
+            type="text"
+            placeholder="Логин"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required

@@ -712,6 +712,12 @@
   font-size: 0.875rem;
 }
 
+.user-username {
+  color: #58a6ff;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 .user-badges {
   display: flex;
   gap: 0.5rem;

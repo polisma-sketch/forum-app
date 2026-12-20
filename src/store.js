@@ -90,19 +90,19 @@ async function remove(storeName, key) {
 
 // --- Users / Auth ---
 
-export async function registerUser(email, password, displayName, avatar) {
+export async function registerUser(username, password, displayName, avatar) {
   const users = await getAll('users');
-  if (users.find(u => u.email === email)) throw new Error('Пользователь уже существует');
-  await put('users', { email, password, displayName, avatar, createdAt: Date.now() });
-  await put('session', { key: 'current', data: { email, displayName } });
+  if (users.find(u => u.username === username)) throw new Error('Пользователь уже существует');
+  await put('users', { username, password, displayName, avatar, createdAt: Date.now() });
+  await put('session', { key: 'current', data: { username, displayName } });
 }
 
-export async function loginUser(email, password) {
+export async function loginUser(username, password) {
   const users = await getAll('users');
-  const user = users.find(u => u.email === email);
-  if (!user || user.password !== password) throw new Error('Неверный email или пароль');
+  const user = users.find(u => u.username === username);
+  if (!user || user.password !== password) throw new Error('Неверный логин или пароль');
   if (user.isBanned) throw new Error('Ваш аккаунт заблокирован');
-  await put('session', { key: 'current', data: { email, displayName: user.displayName } });
+  await put('session', { key: 'current', data: { username, displayName: user.displayName } });
 }
 
 export async function logoutUser() {
@@ -115,9 +115,9 @@ export async function getCurrentUser() {
     const current = session.find(s => s.key === 'current');
     if (!current) return null;
     const users = await getAll('users');
-    const user = users.find(u => u.email === current.data.email);
+    const user = users.find(u => u.username === current.data.username);
     return {
-      email: current.data.email,
+      username: current.data.username,
       displayName: user?.displayName || current.data.displayName,
       avatar: user?.avatar,
       isAdmin: user?.isAdmin || false,
@@ -128,27 +128,27 @@ export async function getCurrentUser() {
   }
 }
 
-export async function updateUser(email, data) {
+export async function updateUser(username, data) {
   const users = await getAll('users');
-  const idx = users.findIndex(u => u.email === email);
+  const idx = users.findIndex(u => u.username === username);
   if (idx >= 0) {
     users[idx] = { ...users[idx], ...data };
     await put('users', users[idx]);
   }
 }
 
-export async function getUser(email) {
+export async function getUser(username) {
   const users = await getAll('users');
-  return users.find(u => u.email === email) || null;
+  return users.find(u => u.username === username) || null;
 }
 
 // --- Admin Functions ---
 
-export async function createAdminUser(email, password, displayName, avatar) {
+export async function createAdminUser(username, password, displayName, avatar) {
   const users = await getAll('users');
-  if (users.find(u => u.email === email)) {
+  if (users.find(u => u.username === username)) {
     // Admin already exists, ensure admin rights
-    const idx = users.findIndex(u => u.email === email);
+    const idx = users.findIndex(u => u.username === username);
     if (idx >= 0 && !users[idx].isAdmin) {
       users[idx].isAdmin = true;
       await put('users', users[idx]);
@@ -156,7 +156,7 @@ export async function createAdminUser(email, password, displayName, avatar) {
     return true;
   }
   await put('users', {
-    email,
+    username,
     password,
     displayName,
     avatar,
@@ -168,7 +168,7 @@ export async function createAdminUser(email, password, displayName, avatar) {
 
 export async function initializeAdminUser() {
   return createAdminUser(
-    'tanigal@forum.local',
+    'TANIGAL',
     'Polismasd2009',
     'TANIGAL',
     null
@@ -184,44 +184,44 @@ export async function getAllUsers() {
   return getAll('users');
 }
 
-export async function makeAdmin(email) {
+export async function makeAdmin(username) {
   const users = await getAll('users');
-  const idx = users.findIndex(u => u.email === email);
+  const idx = users.findIndex(u => u.username === username);
   if (idx >= 0) {
     users[idx] = { ...users[idx], isAdmin: true };
     await put('users', users[idx]);
   }
 }
 
-export async function removeAdmin(email) {
+export async function removeAdmin(username) {
   const users = await getAll('users');
-  const idx = users.findIndex(u => u.email === email);
+  const idx = users.findIndex(u => u.username === username);
   if (idx >= 0) {
     users[idx] = { ...users[idx], isAdmin: false };
     await put('users', users[idx]);
   }
 }
 
-export async function banUser(email) {
+export async function banUser(username) {
   const users = await getAll('users');
-  const idx = users.findIndex(u => u.email === email);
+  const idx = users.findIndex(u => u.username === username);
   if (idx >= 0) {
     users[idx] = { ...users[idx], isBanned: true };
     await put('users', users[idx]);
   }
 }
 
-export async function unbanUser(email) {
+export async function unbanUser(username) {
   const users = await getAll('users');
-  const idx = users.findIndex(u => u.email === email);
+  const idx = users.findIndex(u => u.username === username);
   if (idx >= 0) {
     users[idx] = { ...users[idx], isBanned: false };
     await put('users', users[idx]);
   }
 }
 
-export async function deleteUser(email) {
-  await remove('users', email);
+export async function deleteUser(username) {
+  await remove('users', username);
 }
 
 export async function deleteMessage(messageId) {

@@ -26,16 +26,16 @@ export function AuthProvider({ children }) {
     init();
   }, []);
 
-  const register = (email, password, displayName, avatar) =>
-    registerUser(email, password, displayName, avatar);
+  const register = (username, password, displayName, avatar) =>
+    registerUser(username, password, displayName, avatar);
 
-  const login = (email, password) => loginUser(email, password);
+  const login = (username, password) => loginUser(username, password);
 
   const logout = () => logoutUser();
 
   const setAvatar = (avatar) => {
     if (!user) return;
-    updateUser(user.email, { avatar });
+    updateUser(user.username, { avatar });
   };
 
   const refreshUser = async () => {
