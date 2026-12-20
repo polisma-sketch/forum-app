@@ -402,7 +402,7 @@ export default function Forum() {
           <div className="online-chat-messages">
             {getOnlineMessages().map((msg) => {
               const count = getLikesCount(msg.id);
-              const hasLiked = likes[msg.id]?.includes(user.email);
+              const hasLiked = likes[msg.id]?.includes(user.username);
               return (
                 <div key={msg.id} className="message">
                   <div className="message-header">
@@ -511,7 +511,7 @@ export default function Forum() {
           <div className="chat-messages">
             {getTopicMessages(activeTopic).map((msg) => {
               const count = getLikesCount(msg.id);
-              const hasLiked = likes[msg.id]?.includes(user.email);
+              const hasLiked = likes[msg.id]?.includes(user.username);
               return (
                 <div key={msg.id} className="message">
                   <div className="message-header">
@@ -597,24 +597,24 @@ export default function Forum() {
                       </div>
                       <div className="user-actions">
                         {!u.isAdmin ? (
-                          <button onClick={() => handleMakeAdmin(u.email)} className="action-btn make-admin">
+                          <button onClick={() => handleMakeAdmin(u.username)} className="action-btn make-admin">
                             Назначить админом
                           </button>
                         ) : (
-                          <button onClick={() => handleRemoveAdmin(u.email)} className="action-btn remove-admin">
+                          <button onClick={() => handleRemoveAdmin(u.username)} className="action-btn remove-admin">
                             Снять админа
                           </button>
                         )}
                         {u.isBanned ? (
-                          <button onClick={() => handleUnbanUser(u.email)} className="action-btn unban">
+                          <button onClick={() => handleUnbanUser(u.username)} className="action-btn unban">
                             Разблокировать
                           </button>
                         ) : (
-                          <button onClick={() => handleBanUser(u.email)} className="action-btn ban">
+                          <button onClick={() => handleBanUser(u.username)} className="action-btn ban">
                             Заблокировать
                           </button>
                         )}
-                        <button onClick={() => handleDeleteUser(u.email)} className="action-btn delete">
+                        <button onClick={() => handleDeleteUser(u.username)} className="action-btn delete">
                           Удалить
                         </button>
                       </div>
