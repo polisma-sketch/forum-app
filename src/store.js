@@ -101,6 +101,7 @@ export async function loginUser(email, password) {
   const users = await getAll('users');
   const user = users.find(u => u.email === email);
   if (!user || user.password !== password) throw new Error('Неверный email или пароль');
+  if (user.isBanned) throw new Error('Ваш аккаунт заблокирован');
   await put('session', { key: 'current', data: { email, displayName: user.displayName } });
 }
 
@@ -119,6 +120,8 @@ export async function getCurrentUser() {
       email: current.data.email,
       displayName: user?.displayName || current.data.displayName,
       avatar: user?.avatar,
+      isAdmin: user?.isAdmin || false,
+      isBanned: user?.isBanned || false,
     };
   } catch {
     return null;
@@ -137,6 +140,81 @@ export async function updateUser(email, data) {
 export async function getUser(email) {
   const users = await getAll('users');
   return users.find(u => u.email === email) || null;
+}
+
+// --- Admin Functions ---
+
+export async function getAdmins() {
+  const users = await getAll('users');
+  return users.filter(u => u.isAdmin);
+}
+
+export async function getAllUsers() {
+  return getAll('users');
+}
+
+export async function makeAdmin(email) {
+  const users = await getAll('users');
+  const idx = users.findIndex(u => u.email === email);
+  if (idx >= 0) {
+    users[idx] = { ...users[idx], isAdmin: true };
+    await put('users', users[idx]);
+  }
+}
+
+export async function removeAdmin(email) {
+  const users = await getAll('users');
+  const idx = users.findIndex(u => u.email === email);
+  if (idx >= 0) {
+    users[idx] = { ...users[idx], isAdmin: false };
+    await put('users', users[idx]);
+  }
+}
+
+export async function banUser(email) {
+  const users = await getAll('users');
+  const idx = users.findIndex(u => u.email === email);
+  if (idx >= 0) {
+    users[idx] = { ...users[idx], isBanned: true };
+    await put('users', users[idx]);
+  }
+}
+
+export async function unbanUser(email) {
+  const users = await getAll('users');
+  const idx = users.findIndex(u => u.email === email);
+  if (idx >= 0) {
+    users[idx] = { ...users[idx], isBanned: false };
+    await put('users', users[idx]);
+  }
+}
+
+export async function deleteUser(email) {
+  await remove('users', email);
+}
+
+export async function deleteMessage(messageId) {
+  await remove('messages', messageId);
+}
+
+export async function deleteTopic(topicId) {
+  // Delete all messages in topic
+  const messages = await getAll('messages');
+  const topicMessages = messages.filter(m => m.topicId === topicId);
+  for (const msg of topicMessages) {
+    await remove('messages', msg.id);
+  }
+  await remove('topics', topicId);
+}
+
+export async function deleteSection(sectionId) {
+  // Delete all topics in section
+  const topics = await getAll('topics');
+  const sectionTopics = topics.filter(t => t.sectionId === sectionId);
+  for (const topic of sectionTopics) {
+    await deleteTopic(topic.id);
+  }
+  await remove('sections', sectionId);
 }
 
 // --- Sections ---

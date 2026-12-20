@@ -11,6 +11,15 @@ import {
   getTopics,
   getMessages,
   getLikes,
+  getAllUsers,
+  makeAdmin,
+  removeAdmin,
+  banUser,
+  unbanUser,
+  deleteUser,
+  deleteMessage,
+  deleteTopic,
+  deleteSection,
 } from '../store';
 import Topic from './Topic';
 import './Forum.css';
@@ -47,8 +56,6 @@ export default function Forum() {
   const [showNewSection, setShowNewSection] = useState(false);
   const [showNewTopic, setShowNewTopic] = useState(false);
   const [showNewMessage, setShowNewMessage] = useState(false);
-  const [showProfile, setShowProfile] = useState(false);
-  const [showOnlineChat, setShowOnlineChat] = useState(false);
   const [newSectionName, setNewSectionName] = useState('');
   const [newTopicTitle, setNewTopicTitle] = useState('');
   const [newMessageText, setNewMessageText] = useState('');
@@ -56,6 +63,11 @@ export default function Forum() {
   const [messageFile, setMessageFile] = useState(null);
   const [onlineFile, setOnlineFile] = useState(null);
   const [avatarFile, setAvatarFile] = useState(null);
+  const [showProfile, setShowProfile] = useState(false);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [showOnlineChat, setShowOnlineChat] = useState(false);
+  const [users, setUsers] = useState([]);
+  const [adminTab, setAdminTab] = useState('users');
 
   // File size limits (in bytes)
   const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
@@ -112,6 +124,17 @@ export default function Forum() {
     }
     load();
   }, []);
+
+  // Load users for admin panel
+  useEffect(() => {
+    if (showAdminPanel) {
+      async function loadUsers() {
+        const allUsers = await getAllUsers();
+        setUsers(allUsers);
+      }
+      loadUsers();
+    }
+  }, [showAdminPanel]);
 
   const handleCreateSection = async () => {
     if (!newSectionName.trim()) return;
@@ -173,6 +196,57 @@ export default function Forum() {
 
   const handleLike = async (messageId) => {
     await toggleLike(messageId, user.email);
+  };
+
+  // Admin functions
+  const handleMakeAdmin = async (email) => {
+    if (!confirm('Назначить этого пользователя администратором?')) return;
+    await makeAdmin(email);
+    const allUsers = await getAllUsers();
+    setUsers(allUsers);
+  };
+
+  const handleRemoveAdmin = async (email) => {
+    if (!confirm('Снять права администратора?')) return;
+    await removeAdmin(email);
+    const allUsers = await getAllUsers();
+    setUsers(allUsers);
+  };
+
+  const handleBanUser = async (email) => {
+    if (!confirm('Заблокировать этого пользователя?')) return;
+    await banUser(email);
+    const allUsers = await getAllUsers();
+    setUsers(allUsers);
+  };
+
+  const handleUnbanUser = async (email) => {
+    if (!confirm('Разблокировать этого пользователя?')) return;
+    await unbanUser(email);
+    const allUsers = await getAllUsers();
+    setUsers(allUsers);
+  };
+
+  const handleDeleteUser = async (email) => {
+    if (!confirm('Удалить этого пользователя? Все его сообщения и темы будут удалены.')) return;
+    await deleteUser(email);
+    const allUsers = await getAllUsers();
+    setUsers(allUsers);
+  };
+
+  const handleDeleteMessage = async (messageId) => {
+    if (!confirm('Удалить это сообщение?')) return;
+    await deleteMessage(messageId);
+  };
+
+  const handleDeleteTopic = async (topicId) => {
+    if (!confirm('Удалить эту тему и все её сообщения?')) return;
+    await deleteTopic(topicId);
+  };
+
+  const handleDeleteSection = async (sectionId) => {
+    if (!confirm('Удалить этот раздел и все его темы?')) return;
+    await deleteSection(sectionId);
   };
 
   const handleAvatarUpload = (e) => {
@@ -292,6 +366,11 @@ export default function Forum() {
             <img src={getAvatar(user.email)} alt="avatar" className="header-avatar" />
             <span>{user.displayName || user.email}</span>
           </button>
+          {user.isAdmin && (
+            <button onClick={() => setShowAdminPanel(true)} className="admin-btn">
+              ⚙️ Админ-панель
+            </button>
+          )}
           <button onClick={logout} className="logout-btn">Выйти</button>
         </div>
       </header>
@@ -475,6 +554,94 @@ export default function Forum() {
           )}
 
           <button onClick={() => setShowNewMessage(true)} className="new-message-btn">💬 Написать</button>
+        </div>
+      )}
+
+      {/* Admin Panel Modal */}
+      {showAdminPanel && (
+        <div className="admin-modal-overlay">
+          <div className="admin-modal">
+            <div className="admin-modal-header">
+              <h2>⚙️ Админ-панель</h2>
+              <button onClick={() => setShowAdminPanel(false)} className="close-modal">×</button>
+            </div>
+
+            <div className="admin-tabs">
+              <button
+                className={`admin-tab ${adminTab === 'users' ? 'active' : ''}`}
+                onClick={() => setAdminTab('users')}
+              >
+                👥 Пользователи
+              </button>
+              <button
+                className={`admin-tab ${adminTab === 'sections' ? 'active' : ''}`}
+                onClick={() => setAdminTab('sections')}
+              >
+                📁 Разделы
+              </button>
+            </div>
+
+            <div className="admin-content">
+              {adminTab === 'users' && (
+                <div className="users-list">
+                  {users.map((u) => (
+                    <div key={u.email} className="user-item">
+                      <img src={u.avatar || getAvatar(u.email)} alt="" className="user-avatar" />
+                      <div className="user-info">
+                        <div className="user-name">{u.displayName || u.email}</div>
+                        <div className="user-email">{u.email}</div>
+                        <div className="user-badges">
+                          {u.isAdmin && <span className="badge admin">Админ</span>}
+                          {u.isBanned && <span className="badge banned">Заблокирован</span>}
+                        </div>
+                      </div>
+                      <div className="user-actions">
+                        {!u.isAdmin ? (
+                          <button onClick={() => handleMakeAdmin(u.email)} className="action-btn make-admin">
+                            Назначить админом
+                          </button>
+                        ) : (
+                          <button onClick={() => handleRemoveAdmin(u.email)} className="action-btn remove-admin">
+                            Снять админа
+                          </button>
+                        )}
+                        {u.isBanned ? (
+                          <button onClick={() => handleUnbanUser(u.email)} className="action-btn unban">
+                            Разблокировать
+                          </button>
+                        ) : (
+                          <button onClick={() => handleBanUser(u.email)} className="action-btn ban">
+                            Заблокировать
+                          </button>
+                        )}
+                        <button onClick={() => handleDeleteUser(u.email)} className="action-btn delete">
+                          Удалить
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {adminTab === 'sections' && (
+                <div className="sections-list-admin">
+                  {Object.values(sections).map((section) => (
+                    <div key={section.id} className="section-admin-item">
+                      <div className="section-admin-info">
+                        <h3>{section.name}</h3>
+                        <span className="topic-count">
+                          {Object.values(topics).filter(t => t.sectionId === section.id).length} тем
+                        </span>
+                      </div>
+                      <button onClick={() => handleDeleteSection(section.id)} className="action-btn delete">
+                        Удалить раздел
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
