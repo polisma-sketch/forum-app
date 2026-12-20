@@ -3,13 +3,13 @@
 // ============================================================
 
 const DB_NAME = 'forum_db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 let dbInstance = null;
 
 function openDB() {
   if (dbInstance) return Promise.resolve(dbInstance);
-  
+
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
@@ -17,7 +17,7 @@ function openDB() {
       const db = event.target.result;
 
       if (!db.objectStoreNames.contains('users')) {
-        const userStore = db.createObjectStore('users', { keyPath: 'email' });
+        const userStore = db.createObjectStore('users', { keyPath: 'username' });
         userStore.createIndex('createdAt', 'createdAt', { unique: false });
       }
 
