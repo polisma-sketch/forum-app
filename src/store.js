@@ -1,178 +1,231 @@
 // ============================================================
-// Демо-бэкенд на localStorage — работает без сервера
+// Демо-бэкенд на IndexedDB — работает без сервера
 // ============================================================
 
-const STORAGE_KEYS = {
-  USERS: 'forum_users',
-  SESSION: 'forum_session',
-  SECTIONS: 'forum_sections',
-  TOPICS: 'forum_topics',
-  MESSAGES: 'forum_messages',
-  LIKES: 'forum_likes',
-};
+const DB_NAME = 'forum_db';
+const DB_VERSION = 2;
+
+let dbInstance = null;
+
+function openDB() {
+  if (dbInstance) return Promise.resolve(dbInstance);
+  
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+    request.onupgradeneeded = (event) => {
+      const db = event.target.result;
+
+      if (!db.objectStoreNames.contains('users')) {
+        const userStore = db.createObjectStore('users', { keyPath: 'email' });
+        userStore.createIndex('createdAt', 'createdAt', { unique: false });
+      }
+
+      if (!db.objectStoreNames.contains('sections')) {
+        const sectionStore = db.createObjectStore('sections', { keyPath: 'id' });
+        sectionStore.createIndex('createdAt', 'createdAt', { unique: false });
+      }
+
+      if (!db.objectStoreNames.contains('topics')) {
+        const topicStore = db.createObjectStore('topics', { keyPath: 'id' });
+        topicStore.createIndex('sectionId', 'sectionId', { unique: false });
+        topicStore.createIndex('createdAt', 'createdAt', { unique: false });
+      }
+
+      if (!db.objectStoreNames.contains('messages')) {
+        const msgStore = db.createObjectStore('messages', { keyPath: 'id' });
+        msgStore.createIndex('topicId', 'topicId', { unique: false });
+        msgStore.createIndex('createdAt', 'createdAt', { unique: false });
+      }
+
+      if (!db.objectStoreNames.contains('likes')) {
+        db.createObjectStore('likes', { keyPath: 'id' });
+      }
+
+      if (!db.objectStoreNames.contains('session')) {
+        db.createObjectStore('session', { keyPath: 'key' });
+      }
+    };
+
+    request.onsuccess = (event) => {
+      dbInstance = event.target.result;
+      resolve(dbInstance);
+    };
+    request.onerror = (event) => reject(event.target.error);
+  });
+}
+
+async function getAll(storeName) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const request = store.getAll();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function put(storeName, data) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    const request = store.put(data);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function remove(storeName, key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    const request = store.delete(key);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+}
 
 // --- Users / Auth ---
 
-function getUsers() {
-  return JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '{}');
+export async function registerUser(email, password, displayName, avatar) {
+  const users = await getAll('users');
+  if (users.find(u => u.email === email)) throw new Error('Пользователь уже существует');
+  await put('users', { email, password, displayName, avatar, createdAt: Date.now() });
+  await put('session', { key: 'current', data: { email, displayName } });
 }
 
-function saveUsers(users) {
-  localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+export async function loginUser(email, password) {
+  const users = await getAll('users');
+  const user = users.find(u => u.email === email);
+  if (!user || user.password !== password) throw new Error('Неверный email или пароль');
+  await put('session', { key: 'current', data: { email, displayName: user.displayName } });
 }
 
-function getSession() {
-  return JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION) || 'null');
+export async function logoutUser() {
+  await remove('session', 'current');
 }
 
-function saveSession(session) {
-  localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
-}
-
-export function registerUser(email, password, displayName, avatar) {
-  const users = getUsers();
-  if (users[email]) throw new Error('Пользователь уже существует');
-  users[email] = { email, password, displayName, avatar, createdAt: Date.now() };
-  saveUsers(users);
-  saveSession({ email, displayName });
-}
-
-export function loginUser(email, password) {
-  const users = getUsers();
-  const user = users[email];
-  if (!user || user.password !== password) {
-    throw new Error('Неверный email или пароль');
-  }
-  saveSession({ email, displayName: user.displayName });
-}
-
-export function logoutUser() {
-  localStorage.removeItem(STORAGE_KEYS.SESSION);
-}
-
-export function getCurrentUser() {
-  const session = getSession();
-  if (!session) return null;
-  const users = getUsers();
-  const user = users[session.email];
-  return {
-    email: session.email,
-    displayName: user?.displayName || session.displayName,
-    avatar: user?.avatar,
-  };
-}
-
-export function updateUser(email, data) {
-  const users = getUsers();
-  if (users[email]) {
-    users[email] = { ...users[email], ...data };
-    saveUsers(users);
+export async function getCurrentUser() {
+  try {
+    const session = await getAll('session');
+    const current = session.find(s => s.key === 'current');
+    if (!current) return null;
+    const users = await getAll('users');
+    const user = users.find(u => u.email === current.data.email);
+    return {
+      email: current.data.email,
+      displayName: user?.displayName || current.data.displayName,
+      avatar: user?.avatar,
+    };
+  } catch {
+    return null;
   }
 }
 
-export function getUser(email) {
-  const users = getUsers();
-  return users[email] || null;
+export async function updateUser(email, data) {
+  const users = await getAll('users');
+  const idx = users.findIndex(u => u.email === email);
+  if (idx >= 0) {
+    users[idx] = { ...users[idx], ...data };
+    await put('users', users[idx]);
+  }
 }
 
-export function onAuthChange(callback) {
-  const handler = () => callback(getCurrentUser());
-  window.addEventListener('storage', handler);
-  return () => window.removeEventListener('storage', handler);
+export async function getUser(email) {
+  const users = await getAll('users');
+  return users.find(u => u.email === email) || null;
 }
 
 // --- Sections ---
 
-export function getSections() {
-  return JSON.parse(localStorage.getItem(STORAGE_KEYS.SECTIONS) || '{}');
+export async function getSections() {
+  const items = await getAll('sections');
+  return Object.fromEntries(items.map(s => [s.id, s]));
 }
 
-export function createSection(name) {
-  const sections = getSections();
+export async function createSection(name) {
   const id = 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-  sections[id] = { id, name, createdAt: Date.now() };
-  localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(sections));
-  return sections[id];
-}
-
-export function onSectionsChange(callback) {
-  const handler = () => callback(getSections());
-  window.addEventListener('storage', handler);
-  return () => window.removeEventListener('storage', handler);
+  await put('sections', { id, name, createdAt: Date.now() });
 }
 
 // --- Topics ---
 
-export function getTopics() {
-  return JSON.parse(localStorage.getItem(STORAGE_KEYS.TOPICS) || '{}');
+export async function getTopics() {
+  const items = await getAll('topics');
+  return Object.fromEntries(items.map(t => [t.id, t]));
 }
 
-export function createTopic(sectionId, title, author, authorId) {
-  const topics = getTopics();
+export async function createTopic(sectionId, title, author, authorId) {
   const id = 'top_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-  topics[id] = { id, sectionId, title, author, authorId, createdAt: Date.now() };
-  localStorage.setItem(STORAGE_KEYS.TOPICS, JSON.stringify(topics));
-  return topics[id];
-}
-
-export function onTopicsChange(callback) {
-  const handler = () => callback(getTopics());
-  window.addEventListener('storage', handler);
-  return () => window.removeEventListener('storage', handler);
+  await put('topics', { id, sectionId, title, author, authorId, createdAt: Date.now() });
 }
 
 // --- Messages ---
 
-export function getMessages() {
-  return JSON.parse(localStorage.getItem(STORAGE_KEYS.MESSAGES) || '{}');
-}
+const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
 
-export function createMessage(topicId, text, author, authorId, file) {
-  const messages = getMessages();
-  if (!messages[topicId]) messages[topicId] = {};
-  const id = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-  const messageData = { id, text, author, authorId, createdAt: Date.now() };
-  if (file) {
-    messageData.file = file;
+async function cleanupOldMessages() {
+  const now = Date.now();
+  const messages = await getAll('messages');
+  const oldMessages = messages.filter(m => m.createdAt < now - THREE_DAYS);
+  for (const msg of oldMessages) {
+    await remove('messages', msg.id);
   }
-  messages[topicId][id] = messageData;
-  localStorage.setItem(STORAGE_KEYS.MESSAGES, JSON.stringify(messages));
-  return messages[topicId][id];
+  return oldMessages.length;
 }
 
-export function onMessagesChange(callback) {
-  const handler = () => callback(getMessages());
-  window.addEventListener('storage', handler);
-  return () => window.removeEventListener('storage', handler);
+export async function getMessages() {
+  // Cleanup old messages
+  cleanupOldMessages();
+  
+  const items = await getAll('messages');
+  const result = {};
+  for (const msg of items) {
+    const topicId = msg.topicId;
+    if (!result[topicId]) result[topicId] = {};
+    result[topicId][msg.id] = msg;
+  }
+  return result;
+}
+
+export async function createMessage(topicId, text, author, authorId, file) {
+  const id = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+  const messageData = { id, text, author, authorId, topicId, createdAt: Date.now() };
+  if (file) messageData.file = file;
+  await put('messages', messageData);
 }
 
 // --- Likes ---
 
-export function getLikes() {
-  return JSON.parse(localStorage.getItem(STORAGE_KEYS.LIKES) || '{}');
+export async function getLikes() {
+  const items = await getAll('likes');
+  return Object.fromEntries(items.map(l => [l.id, l.userIds || []]));
 }
 
-export function toggleLike(messageId, userId) {
-  const likes = getLikes();
-  if (!likes[messageId]) likes[messageId] = [];
-  const userLikes = likes[messageId];
-  const idx = userLikes.indexOf(userId);
-  if (idx >= 0) {
-    userLikes.splice(idx, 1);
+export async function toggleLike(messageId, userId) {
+  const items = await getAll('likes');
+  let like = items.find(l => l.id === messageId);
+  
+  if (!like) {
+    like = { id: messageId, userIds: [userId] };
   } else {
-    userLikes.push(userId);
+    const idx = like.userIds.indexOf(userId);
+    if (idx >= 0) {
+      like.userIds.splice(idx, 1);
+    } else {
+      like.userIds.push(userId);
+    }
   }
-  localStorage.setItem(STORAGE_KEYS.LIKES, JSON.stringify(likes));
-  return likes[messageId].length;
+  
+  await put('likes', like);
+  return like.userIds.length;
 }
 
-export function getLikesCount(messageId) {
-  const likes = getLikes();
-  return (likes[messageId] || []).length;
-}
-
-export function onLikesChange(callback) {
-  const handler = () => callback(getLikes());
-  window.addEventListener('storage', handler);
-  return () => window.removeEventListener('storage', handler);
+export async function getLikesCount(messageId) {
+  const items = await getAll('likes');
+  const like = items.find(l => l.id === messageId);
+  return like ? like.userIds.length : 0;
 }

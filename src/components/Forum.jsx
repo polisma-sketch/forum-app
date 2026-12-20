@@ -11,10 +11,6 @@ import {
   getTopics,
   getMessages,
   getLikes,
-  onSectionsChange,
-  onTopicsChange,
-  onMessagesChange,
-  onLikesChange,
 } from '../store';
 import Topic from './Topic';
 import './Forum.css';
@@ -60,9 +56,6 @@ export default function Forum() {
   const [messageFile, setMessageFile] = useState(null);
   const [onlineFile, setOnlineFile] = useState(null);
   const [avatarFile, setAvatarFile] = useState(null);
-  const prevMessagesRef = useRef(JSON.stringify({}));
-  const prevTopicsRef = useRef(JSON.stringify({}));
-  const prevLikesRef = useRef(JSON.stringify({}));
 
   // File size limits (in bytes)
   const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
@@ -70,68 +63,77 @@ export default function Forum() {
 
   // Polling for real-time updates
   useEffect(() => {
-    const interval = setInterval(() => {
-      const currentMessages = JSON.stringify(getMessages());
-      const currentTopics = JSON.stringify(getTopics());
-      const currentLikes = JSON.stringify(getLikes());
+    let prevMessagesStr = '';
+    let prevTopicsStr = '';
+    let prevLikesStr = '';
 
-      if (currentMessages !== prevMessagesRef.current) {
-        prevMessagesRef.current = currentMessages;
-        setMessages(getMessages());
+    const poll = async () => {
+      try {
+        const currentMessages = JSON.stringify(await getMessages());
+        const currentTopics = JSON.stringify(await getTopics());
+        const currentLikes = JSON.stringify(await getLikes());
+
+        if (currentMessages !== prevMessagesStr) {
+          prevMessagesStr = currentMessages;
+          setMessages(currentMessages ? JSON.parse(currentMessages) : {});
+        }
+        if (currentTopics !== prevTopicsStr) {
+          prevTopicsStr = currentTopics;
+          setTopics(currentTopics ? JSON.parse(currentTopics) : {});
+        }
+        if (currentLikes !== prevLikesStr) {
+          prevLikesStr = currentLikes;
+          setLikes(currentLikes ? JSON.parse(currentLikes) : {});
+        }
+      } catch (e) {
+        console.error('Polling error:', e);
       }
-      if (currentTopics !== prevTopicsRef.current) {
-        prevTopicsRef.current = currentTopics;
-        setTopics(getTopics());
-      }
-      if (currentLikes !== prevLikesRef.current) {
-        prevLikesRef.current = currentLikes;
-        setLikes(getLikes());
-      }
-    }, 500);
+    };
+
+    const interval = setInterval(poll, 1000);
+    poll();
 
     return () => clearInterval(interval);
   }, []);
 
-  // Initial load + storage events
+  // Initial load
   useEffect(() => {
-    setMessages(getMessages());
-    setTopics(getTopics());
-    setLikes(getLikes());
-    setSections(getSections());
-
-    const unsubS = onSectionsChange(setSections);
-    const unsubT = onTopicsChange(setTopics);
-    const unsubM = onMessagesChange(setMessages);
-    const unsubL = onLikesChange(setLikes);
-    return () => {
-      unsubS();
-      unsubT();
-      unsubM();
-      unsubL();
-    };
+    async function load() {
+      const [msgs, topcs, lks, secs] = await Promise.all([
+        getMessages(),
+        getTopics(),
+        getLikes(),
+        getSections(),
+      ]);
+      setMessages(msgs);
+      setTopics(topcs);
+      setLikes(lks);
+      setSections(secs);
+    }
+    load();
   }, []);
 
   const handleCreateSection = async () => {
     if (!newSectionName.trim()) return;
-    createSection(newSectionName.trim());
+    await createSection(newSectionName.trim());
     setNewSectionName('');
     setShowNewSection(false);
   };
 
   const handleCreateTopic = async () => {
     if (!newTopicTitle.trim() || !activeSection) return;
-    createTopic(activeSection, newTopicTitle.trim(), user.displayName || user.email, user.email);
+    await createTopic(activeSection, newTopicTitle.trim(), user.displayName || user.email, user.email);
     setNewTopicTitle('');
     setShowNewTopic(false);
   };
 
   const handleSendMessage = async () => {
     if (!newMessageText.trim() && !messageFile) return;
-    
+
     let fileData = null;
     if (messageFile) {
-      const reader = new FileReader();
       fileData = await new Promise((resolve) => {
+        const reader = new FileReader();
         reader.onload = (e) => resolve({
           name: messageFile.name,
           type: messageFile.type,
@@ -140,8 +142,8 @@ export default function Forum() {
         reader.readAsDataURL(messageFile);
       });
     }
-    
-    createMessage(activeTopic, newMessageText.trim(), user.displayName || user.email, user.email, fileData);
+
+    await createMessage(activeTopic, newMessageText.trim(), user.displayName || user.email, user.email, fileData);
     setNewMessageText('');
     setMessageFile(null);
     setShowNewMessage(false);
@@ -149,11 +151,11 @@ export default function Forum() {
 
   const handleSendOnlineMessage = async () => {
     if (!onlineMessage.trim() && !onlineFile) return;
-    
+
     let fileData = null;
     if (onlineFile) {
-      const reader = new FileReader();
       fileData = await new Promise((resolve) => {
+        const reader = new FileReader();
         reader.onload = (e) => resolve({
           name: onlineFile.name,
           type: onlineFile.type,
@@ -162,15 +164,15 @@ export default function Forum() {
         reader.readAsDataURL(onlineFile);
       });
     }
-    
+
     const onlineId = 'online_' + Date.now();
-    createMessage(onlineId, onlineMessage.trim(), user.displayName || user.email, user.email, fileData);
+    await createMessage(onlineId, onlineMessage.trim(), user.displayName || user.email, user.email, fileData);
     setOnlineMessage('');
     setOnlineFile(null);
   };
 
   const handleLike = async (messageId) => {
-    toggleLike(messageId, user.email);
+    await toggleLike(messageId, user.email);
   };
 
   const handleAvatarUpload = (e) => {

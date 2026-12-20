@@ -5,8 +5,6 @@ import {
   logoutUser,
   getCurrentUser,
   updateUser,
-  getUser,
-  onAuthChange,
 } from '../store';
 
 const AuthContext = createContext(null);
@@ -16,12 +14,12 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setUser(getCurrentUser());
-    setLoading(false);
-    const unsubscribe = onAuthChange((u) => {
+    async function init() {
+      const u = await getCurrentUser();
       setUser(u);
-    });
-    return unsubscribe;
+      setLoading(false);
+    }
+    init();
   }, []);
 
   const register = (email, password, displayName, avatar) =>
@@ -36,8 +34,9 @@ export function AuthProvider({ children }) {
     updateUser(user.email, { avatar });
   };
 
-  const refreshUser = () => {
-    setUser(getCurrentUser());
+  const refreshUser = async () => {
+    const u = await getCurrentUser();
+    setUser(u);
   };
 
   return (
