@@ -68,3 +68,4 @@ src/
 3. Обновите `src/store.js` и `src/contexts/AuthContext.jsx`
 
 См. `src/firebase.js` (удалён) в архиве для примера.
+# Site updated
