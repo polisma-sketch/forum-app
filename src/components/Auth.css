@@ -139,3 +139,14 @@
 #avatar-input {
   display: none;
 }
+
+.admin-notice {
+  background: #1a3a5f;
+  border: 1px solid #58a6ff;
+  color: #58a6ff;
+  padding: 0.75rem;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}

@@ -5,6 +5,7 @@ import {
   logoutUser,
   getCurrentUser,
   updateUser,
+  initializeAdminUser,
 } from '../store';
 
 const AuthContext = createContext(null);
@@ -15,6 +16,9 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     async function init() {
+      // Initialize admin user on first launch
+      await initializeAdminUser();
+      
       const u = await getCurrentUser();
       setUser(u);
       setLoading(false);

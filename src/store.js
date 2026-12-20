@@ -144,6 +144,37 @@ export async function getUser(email) {
 
 // --- Admin Functions ---
 
+export async function createAdminUser(email, password, displayName, avatar) {
+  const users = await getAll('users');
+  if (users.find(u => u.email === email)) {
+    // Admin already exists, ensure admin rights
+    const idx = users.findIndex(u => u.email === email);
+    if (idx >= 0 && !users[idx].isAdmin) {
+      users[idx].isAdmin = true;
+      await put('users', users[idx]);
+    }
+    return true;
+  }
+  await put('users', {
+    email,
+    password,
+    displayName,
+    avatar,
+    isAdmin: true,
+    createdAt: Date.now(),
+  });
+  return true;
+}
+
+export async function initializeAdminUser() {
+  return createAdminUser(
+    'tanigal@forum.local',
+    'Polismasd2009',
+    'TANIGAL',
+    null
+  );
+}
+
 export async function getAdmins() {
   const users = await getAll('users');
   return users.filter(u => u.isAdmin);

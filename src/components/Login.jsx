@@ -67,6 +67,14 @@ export default function Login() {
       <div className="auth-card">
         <h1>{isRegister ? 'Регистрация' : 'Вход'}</h1>
         {error && <div className="auth-error">{error}</div>}
+        
+        {!isRegister && (
+          <div className="admin-notice">
+            <strong>Администратор:</strong> TANIGAL<br />
+            <strong>Пароль:</strong> Polismasd2009
+          </div>
+        )}
+        
         <form onSubmit={handleSubmit}>
           {isRegister && (
             <>
